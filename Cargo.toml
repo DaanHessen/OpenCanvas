@@ -1,0 +1,20 @@
+[package]
+name = "opencanvas"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ab_glyph = "0.2.32"
+anyhow = "1.0.103"
+chrono = "0.4.45"
+clap = { version = "4.6.1", features = ["derive"] }
+directories = "6.0.0"
+image = "0.25.10"
+imageproc = "0.27.0"
+rand = "0.10.1"
+reqwest = { version = "0.13.4", features = ["blocking", "json"] }
+rusqlite = { version = "0.31.0", features = ["bundled"] }
+rusttype = "0.9.3"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.150"
+toml = "1.1.2"

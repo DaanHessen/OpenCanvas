@@ -10,3 +10,8 @@ build/
 .coverage
 htmlcov/
 .DS_Store
+
+
+# Added by cargo
+
+/target
