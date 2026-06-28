@@ -1,0 +1,53 @@
+[display]
+width = 0
+height = 0
+render_scale = 2.0
+monitor = ""
+
+[provider]
+name = "cleveland"
+
+[selection]
+mode = "aspect_only"
+max_crop_percent = 8.0
+min_source_long_edge = 2400
+history_size = 5000
+
+[caption]
+enabled = true
+position = "bottom-right"
+font_family = "JetBrainsMonoNL Nerd Font"
+title_size_px = 15.0
+meta_size_px = 11.5
+margin_px = 12.0
+padding_x_px = 12.0
+padding_y_px = 9.0
+line_gap_px = 4.0
+radius_px = 7.0
+border_width_px = 1.0
+max_width_ratio = 0.34
+opacity = 246
+background = "#1a1b26"
+border = "#414868"
+title_color = "#c0caf5"
+meta_color = "#a9b1d6"
+show_artist = true
+show_date = true
+show_place = false
+show_museum = false
+
+# auto, awww, swww, hyprpaper, swaybg, waypaper, gnome, cinnamon, mate,
+# kde, xfce, feh, nitrogen, xwallpaper, custom
+[wallpaper]
+backend = "auto"
+fit = "fill"
+transition_duration = 2.0
+custom_command = ""
+
+[schedule]
+daily_time = "08:00"
+notify = true
+
+[download]
+max_gb = 5.0
+request_delay_seconds = 0.55
