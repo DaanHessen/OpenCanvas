@@ -54,15 +54,15 @@ fn main() -> Result<()> {
             let mut skip = 0;
             let mut total_downloaded = 0;
             while total_downloaded < *count {
-                let (works, _total) = provider.fetch_page(
+                let (works, _total, fetched) = provider.fetch_page(
                     skip,
                     50,
                     16.0 / 9.0, // Assuming 16:9 monitor for bootstrapping roughly
-                    config.selection.max_crop_percent,
+                    config.selection.max_crop_percent / 100.0,
                     false,
                 )?;
-                if works.is_empty() {
-                    break;
+                if fetched == 0 {
+                    break; // No more results from API
                 }
                 for work in works {
                     database::upsert_artwork(&conn, &work)?;

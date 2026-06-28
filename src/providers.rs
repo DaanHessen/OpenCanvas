@@ -24,7 +24,7 @@ impl ClevelandProvider {
         target_ratio: f32,
         max_crop_fraction: f32,
         highlight: bool,
-    ) -> Result<(Vec<Artwork>, u32)> {
+    ) -> Result<(Vec<Artwork>, u32, u32)> {
         let highlight_param = if highlight { "&highlight=1" } else { "" };
         let url = format!(
             "{}?type=Painting&has_image=1&skip={}&limit={}&cc0{}",
@@ -35,6 +35,7 @@ impl ClevelandProvider {
         
         let mut artworks = Vec::new();
         let records = response["data"].as_array().unwrap_or(&vec![]).clone();
+        let fetched_count = records.len() as u32;
         
         let total = response["info"]["total"].as_u64().unwrap_or(0) as u32;
 
@@ -44,7 +45,7 @@ impl ClevelandProvider {
             }
         }
 
-        Ok((artworks, total))
+        Ok((artworks, total, fetched_count))
     }
 }
 
@@ -94,7 +95,8 @@ fn normalize_record(
         return None;
     }
 
-    if crop_loss_fraction(width, height, target_ratio) > max_crop_fraction {
+    let loss = crop_loss_fraction(width, height, target_ratio);
+    if loss > max_crop_fraction {
         return None;
     }
 

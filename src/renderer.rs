@@ -112,9 +112,19 @@ fn draw_caption(img: &mut DynamicImage, art: &Artwork, config: &Config) -> Resul
     let title_scale = PxScale::from(config.caption.title_size_px);
     let meta_scale = PxScale::from(config.caption.meta_size_px);
 
-    // Hardcode some box size for now
-    let box_width = (img.width() as f32 * config.caption.max_width_ratio) as i32;
-    let box_height = 80i32;
+    use imageproc::drawing::text_size;
+    
+    let (title_w, title_h) = text_size(title_scale, &title_font, &art.title);
+    
+    let mut meta_text = art.artist.clone();
+    if let Some(date) = &art.artwork_date {
+        meta_text.push_str(&format!(", {}", date));
+    }
+    let (meta_w, meta_h) = text_size(meta_scale, &meta_font, &meta_text);
+
+    let content_w = title_w.max(meta_w) as i32;
+    let box_width = content_w + config.caption.padding_x_px as i32 * 2;
+    let box_height = title_h as i32 + meta_h as i32 + config.caption.line_gap_px as i32 + config.caption.padding_y_px as i32 * 2;
 
     let margin = config.caption.margin_px as i32;
     
@@ -138,12 +148,7 @@ fn draw_caption(img: &mut DynamicImage, art: &Artwork, config: &Config) -> Resul
     
     draw_text_mut(&mut rgba_img, title_color, x + pad_x, y + pad_y, title_scale, &title_font, &art.title);
     
-    let meta_y = y + pad_y + config.caption.title_size_px as i32 + config.caption.line_gap_px as i32;
-    let mut meta_text = art.artist.clone();
-    if let Some(date) = &art.artwork_date {
-        meta_text.push_str(&format!(", {}", date));
-    }
-    
+    let meta_y = y + pad_y + title_h as i32 + config.caption.line_gap_px as i32;
     draw_text_mut(&mut rgba_img, meta_color, x + pad_x, meta_y, meta_scale, &meta_font, &meta_text);
 
     *img = DynamicImage::ImageRgba8(rgba_img);
