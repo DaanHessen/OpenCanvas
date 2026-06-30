@@ -308,6 +308,7 @@ fn draw_caption(img: &mut DynamicImage, art: &Artwork, config: &Config) -> Resul
     if let Some(date) = &art.artwork_date {
         meta_text.push_str(&format!(", {}", date));
     }
+    meta_text.push_str(&format!("  ·  {}", art.museum));
 
     let title_lines = wrap_text(&title_font, title_scale, &art.title, text_width, 2);
     let meta_lines = if !meta_text.is_empty() { wrap_text(&meta_font, meta_scale, &meta_text, text_width, 1) } else { vec![] };
