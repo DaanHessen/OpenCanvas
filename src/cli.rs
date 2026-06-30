@@ -1,7 +1,11 @@
 use clap::{Parser, Subcommand};
 
 #[derive(Parser, Debug)]
-#[command(name = "opencanvas", version, about = "Museum-powered daily wallpapers")]
+#[command(
+    name = "opencanvas",
+    version,
+    about = "Museum-powered daily wallpapers"
+)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Commands,
@@ -40,7 +44,7 @@ pub enum Commands {
 
     /// Restore the current wallpaper
     Restore,
-    
+
     /// Show the currently applied wallpaper
     Current {
         #[arg(long)]

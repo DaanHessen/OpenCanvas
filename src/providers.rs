@@ -32,11 +32,11 @@ impl ClevelandProvider {
         );
 
         let response: Value = self.client.get(&url).send()?.json()?;
-        
+
         let mut artworks = Vec::new();
         let records = response["data"].as_array().unwrap_or(&vec![]).clone();
         let fetched_count = records.len() as u32;
-        
+
         let total = response["info"]["total"].as_u64().unwrap_or(0) as u32;
 
         for record in records {
@@ -62,11 +62,7 @@ fn clean_string(val: &Value, fallback: &str) -> String {
     }
 }
 
-fn normalize_record(
-    record: &Value,
-    target_ratio: f32,
-    max_crop_fraction: f32,
-) -> Option<Artwork> {
+fn normalize_record(record: &Value, target_ratio: f32, max_crop_fraction: f32) -> Option<Artwork> {
     if clean_string(&record["share_license_status"], "").to_uppercase() != "CC0" {
         return None;
     }
@@ -90,7 +86,7 @@ fn normalize_record(
         Value::Number(n) => n.as_u64().unwrap_or(0) as u32,
         _ => 0,
     };
-    
+
     if width == 0 || height == 0 {
         return None;
     }
@@ -120,7 +116,7 @@ fn normalize_record(
         }
     }
 
-    let mut place = String::new();
+    let place;
     if let Some(culture) = record["culture"].as_array() {
         let places: Vec<String> = culture
             .iter()
@@ -136,13 +132,21 @@ fn normalize_record(
     let artwork_date = clean_string(&record["creation_date"], "");
     let artwork_date = if artwork_date.is_empty() {
         let date_text = clean_string(&record["date_text"], "");
-        if date_text.is_empty() { None } else { Some(date_text) }
+        if date_text.is_empty() {
+            None
+        } else {
+            Some(date_text)
+        }
     } else {
         Some(artwork_date)
     };
-    
+
     let object_url = clean_string(&record["url"], "");
-    let object_url = if object_url.is_empty() { None } else { Some(object_url) };
+    let object_url = if object_url.is_empty() {
+        None
+    } else {
+        Some(object_url)
+    };
 
     let is_highlight = record["is_highlight"].as_bool().unwrap_or(false);
 

@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Default)]
 pub struct Config {
     #[serde(default)]
     pub selection: SelectionConfig,
@@ -10,15 +11,6 @@ pub struct Config {
     pub wallpaper: WallpaperConfig,
 }
 
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            selection: SelectionConfig::default(),
-            caption: CaptionConfig::default(),
-            wallpaper: WallpaperConfig::default(),
-        }
-    }
-}
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct SelectionConfig {
@@ -40,9 +32,15 @@ impl Default for SelectionConfig {
     }
 }
 
-fn default_selection_mode() -> String { "aspect_only".to_string() }
-fn default_max_crop_percent() -> f32 { 8.0 }
-fn default_min_source_long_edge() -> u32 { 2400 }
+fn default_selection_mode() -> String {
+    "aspect_only".to_string()
+}
+fn default_max_crop_percent() -> f32 {
+    8.0
+}
+fn default_min_source_long_edge() -> u32 {
+    2400
+}
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct CaptionConfig {
@@ -94,19 +92,45 @@ impl Default for CaptionConfig {
     }
 }
 
-fn default_true() -> bool { true }
-fn default_position() -> String { "bottom-right".to_string() }
-fn default_title_size_px() -> f32 { 15.0 }
-fn default_meta_size_px() -> f32 { 11.5 }
-fn default_margin_px() -> f32 { 12.0 }
-fn default_padding_x_px() -> f32 { 12.0 }
-fn default_padding_y_px() -> f32 { 9.0 }
-fn default_line_gap_px() -> f32 { 4.0 }
-fn default_max_width_ratio() -> f32 { 0.34 }
-fn default_background() -> String { "#1a1b26".to_string() }
-fn default_border() -> String { "#414868".to_string() }
-fn default_title_color() -> String { "#c0caf5".to_string() }
-fn default_meta_color() -> String { "#a9b1d6".to_string() }
+fn default_true() -> bool {
+    true
+}
+fn default_position() -> String {
+    "bottom-right".to_string()
+}
+fn default_title_size_px() -> f32 {
+    15.0
+}
+fn default_meta_size_px() -> f32 {
+    11.5
+}
+fn default_margin_px() -> f32 {
+    12.0
+}
+fn default_padding_x_px() -> f32 {
+    12.0
+}
+fn default_padding_y_px() -> f32 {
+    9.0
+}
+fn default_line_gap_px() -> f32 {
+    4.0
+}
+fn default_max_width_ratio() -> f32 {
+    0.34
+}
+fn default_background() -> String {
+    "#1a1b26".to_string()
+}
+fn default_border() -> String {
+    "#414868".to_string()
+}
+fn default_title_color() -> String {
+    "#c0caf5".to_string()
+}
+fn default_meta_color() -> String {
+    "#a9b1d6".to_string()
+}
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct WallpaperConfig {
@@ -125,8 +149,12 @@ impl Default for WallpaperConfig {
     }
 }
 
-fn default_backend() -> String { "auto".to_string() }
-fn default_custom_command() -> String { "".to_string() }
+fn default_backend() -> String {
+    "auto".to_string()
+}
+fn default_custom_command() -> String {
+    "".to_string()
+}
 
 #[cfg(test)]
 mod tests {

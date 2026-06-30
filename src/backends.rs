@@ -1,5 +1,5 @@
 use crate::config::Config;
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use std::env;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -14,25 +14,31 @@ pub fn apply_wallpaper(path: &Path, config: &Config) -> Result<String> {
 
     for backend in &backends {
         let result = match backend.as_str() {
-            "awww" | "swww" => {
-                run_cmd(
-                    backend,
-                    &[
-                        "img",
-                        &absolute,
-                        "--resize",
-                        "crop",
-                        "--transition-type",
-                        "fade",
-                        "--transition-duration",
-                        "2.0",
-                    ],
-                )
-            }
+            "awww" | "swww" => run_cmd(
+                backend,
+                &[
+                    "img",
+                    &absolute,
+                    "--resize",
+                    "crop",
+                    "--transition-type",
+                    "fade",
+                    "--transition-duration",
+                    "2.0",
+                ],
+            ),
             "hyprpaper" => {
-                if run_cmd("hyprctl", &["hyprpaper", "reload", &format!(",{}", absolute)]).is_err() {
+                if run_cmd(
+                    "hyprctl",
+                    &["hyprpaper", "reload", &format!(",{}", absolute)],
+                )
+                .is_err()
+                {
                     run_cmd("hyprctl", &["hyprpaper", "preload", &absolute]).and_then(|_| {
-                        run_cmd("hyprctl", &["hyprpaper", "wallpaper", &format!(",{}", absolute)])
+                        run_cmd(
+                            "hyprctl",
+                            &["hyprpaper", "wallpaper", &format!(",{}", absolute)],
+                        )
                     })
                 } else {
                     Ok(())
@@ -50,7 +56,7 @@ pub fn apply_wallpaper(path: &Path, config: &Config) -> Result<String> {
                     .stderr(Stdio::null())
                     .process_group(0)
                     .spawn();
-                
+
                 match spawn_res {
                     Ok(_) => {
                         thread::sleep(Duration::from_millis(400));
@@ -63,58 +69,94 @@ pub fn apply_wallpaper(path: &Path, config: &Config) -> Result<String> {
                     Err(e) => Err(anyhow::Error::from(e)),
                 }
             }
-            "waypaper" => {
-                run_cmd("waypaper", &["--wallpaper", &absolute])
-            }
+            "waypaper" => run_cmd("waypaper", &["--wallpaper", &absolute]),
             "gnome" => {
                 let uri = format!("file://{}", absolute);
-                run_cmd("gsettings", &["set", "org.gnome.desktop.background", "picture-uri", &uri])
-                    .and_then(|_| run_cmd("gsettings", &["set", "org.gnome.desktop.background", "picture-uri-dark", &uri]))
-                    .and_then(|_| run_cmd("gsettings", &["set", "org.gnome.desktop.background", "picture-options", "zoom"]))
+                run_cmd(
+                    "gsettings",
+                    &["set", "org.gnome.desktop.background", "picture-uri", &uri],
+                )
+                .and_then(|_| {
+                    run_cmd(
+                        "gsettings",
+                        &[
+                            "set",
+                            "org.gnome.desktop.background",
+                            "picture-uri-dark",
+                            &uri,
+                        ],
+                    )
+                })
+                .and_then(|_| {
+                    run_cmd(
+                        "gsettings",
+                        &[
+                            "set",
+                            "org.gnome.desktop.background",
+                            "picture-options",
+                            "zoom",
+                        ],
+                    )
+                })
             }
             "cinnamon" => {
                 let uri = format!("file://{}", absolute);
-                run_cmd("gsettings", &["set", "org.cinnamon.desktop.background", "picture-uri", &uri])
+                run_cmd(
+                    "gsettings",
+                    &[
+                        "set",
+                        "org.cinnamon.desktop.background",
+                        "picture-uri",
+                        &uri,
+                    ],
+                )
             }
-            "mate" => {
-                run_cmd("gsettings", &["set", "org.mate.background", "picture-filename", &absolute])
-            }
-            "kde" => {
-                run_cmd("plasma-apply-wallpaperimage", &[&absolute])
-            }
-            "xfce" => {
-                Command::new("xfconf-query").args(&["-c", "xfce4-desktop", "-l"]).output().map_err(anyhow::Error::from).and_then(|out| {
+            "mate" => run_cmd(
+                "gsettings",
+                &["set", "org.mate.background", "picture-filename", &absolute],
+            ),
+            "kde" => run_cmd("plasma-apply-wallpaperimage", &[&absolute]),
+            "xfce" => Command::new("xfconf-query")
+                .args(["-c", "xfce4-desktop", "-l"])
+                .output()
+                .map_err(anyhow::Error::from)
+                .and_then(|out| {
                     let props = String::from_utf8_lossy(&out.stdout);
-                    let properties: Vec<&str> = props.lines().filter(|l| l.ends_with("last-image")).collect();
+                    let properties: Vec<&str> = props
+                        .lines()
+                        .filter(|l| l.ends_with("last-image"))
+                        .collect();
                     if properties.is_empty() {
                         Err(anyhow!("No XFCE desktop wallpaper properties were found"))
                     } else {
                         let mut res = Ok(());
                         for prop in properties {
-                            if let Err(e) = run_cmd("xfconf-query", &["-c", "xfce4-desktop", "-p", prop, "-s", &absolute]) {
+                            if let Err(e) = run_cmd(
+                                "xfconf-query",
+                                &["-c", "xfce4-desktop", "-p", prop, "-s", &absolute],
+                            ) {
                                 res = Err(e);
                                 break;
                             }
                         }
                         res
                     }
-                })
-            }
-            "feh" => {
-                run_cmd("feh", &["--bg-fill", &absolute])
-            }
-            "nitrogen" => {
-                run_cmd("nitrogen", &["--set-zoom-fill", "--save", &absolute])
-            }
-            "xwallpaper" => {
-                run_cmd("xwallpaper", &["--zoom", &absolute])
-            }
+                }),
+            "feh" => run_cmd("feh", &["--bg-fill", &absolute]),
+            "nitrogen" => run_cmd("nitrogen", &["--set-zoom-fill", "--save", &absolute]),
+            "xwallpaper" => run_cmd("xwallpaper", &["--zoom", &absolute]),
             "custom" => {
-                let parts: Vec<String> = config.wallpaper.custom_command.split_whitespace()
+                let parts: Vec<String> = config
+                    .wallpaper
+                    .custom_command
+                    .split_whitespace()
                     .map(|s| s.replace("{path}", &absolute))
                     .collect();
                 if !parts.is_empty() {
-                    run_cmd(&parts[0], &parts[1..].iter().map(|s| s.as_str()).collect::<Vec<&str>>())
+                    run_cmd(
+                        &parts[0],
+                        &parts[1..].iter().map(|s| s.as_str()).collect::<Vec<&str>>(),
+                    )
                 } else {
                     Err(anyhow!("Custom command is empty"))
                 }
@@ -131,7 +173,10 @@ pub fn apply_wallpaper(path: &Path, config: &Config) -> Result<String> {
         }
     }
 
-    Err(anyhow!("All available backends failed. Last error: {:?}", last_error))
+    Err(anyhow!(
+        "All available backends failed. Last error: {:?}",
+        last_error
+    ))
 }
 
 fn run_cmd(cmd: &str, args: &[&str]) -> Result<()> {
@@ -143,11 +188,20 @@ fn run_cmd(cmd: &str, args: &[&str]) -> Result<()> {
 }
 
 fn is_running(name: &str) -> bool {
-    Command::new("pgrep").arg("-x").arg(name).status().map(|s| s.success()).unwrap_or(false)
+    Command::new("pgrep")
+        .arg("-x")
+        .arg(name)
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
 }
 
 fn check_cmd(cmd: &str) -> bool {
-    Command::new("which").arg(cmd).output().map(|o| o.status.success()).unwrap_or(false)
+    Command::new("which")
+        .arg(cmd)
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
 }
 
 pub fn choose_backends(config: &Config) -> Result<Vec<String>> {
@@ -156,7 +210,8 @@ pub fn choose_backends(config: &Config) -> Result<Vec<String>> {
     }
 
     let desktop = env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_lowercase();
-    let display = env::var("DISPLAY").is_ok();
+    let is_wayland = env::var("WAYLAND_DISPLAY").is_ok();
+    let is_x11 = env::var("DISPLAY").is_ok();
     
     let mut backends = Vec::new();
 
@@ -168,20 +223,22 @@ pub fn choose_backends(config: &Config) -> Result<Vec<String>> {
     }
     if desktop.contains("xfce") && check_cmd("xfconf-query") { backends.push("xfce".to_string()); }
     
-    if desktop.contains("hyprland") {
-        if check_cmd("hyprctl") { backends.push("hyprpaper".to_string()); }
-        if check_cmd("swww") { backends.push("swww".to_string()); }
-        if check_cmd("awww") { backends.push("awww".to_string()); }
-        if check_cmd("swaybg") { backends.push("swaybg".to_string()); }
-        if check_cmd("waypaper") { backends.push("waypaper".to_string()); }
-    } else {
-        if check_cmd("swww") { backends.push("swww".to_string()); }
-        if check_cmd("awww") { backends.push("awww".to_string()); }
-        if check_cmd("swaybg") { backends.push("swaybg".to_string()); }
-        if check_cmd("waypaper") { backends.push("waypaper".to_string()); }
+    if is_wayland {
+        if desktop.contains("hyprland") {
+            if check_cmd("hyprctl") { backends.push("hyprpaper".to_string()); }
+            if check_cmd("swww") { backends.push("swww".to_string()); }
+            if check_cmd("awww") { backends.push("awww".to_string()); }
+            if check_cmd("swaybg") { backends.push("swaybg".to_string()); }
+            if check_cmd("waypaper") { backends.push("waypaper".to_string()); }
+        } else {
+            if check_cmd("swww") { backends.push("swww".to_string()); }
+            if check_cmd("awww") { backends.push("awww".to_string()); }
+            if check_cmd("swaybg") { backends.push("swaybg".to_string()); }
+            if check_cmd("waypaper") { backends.push("waypaper".to_string()); }
+        }
     }
     
-    if display {
+    if is_x11 {
         if check_cmd("feh") { backends.push("feh".to_string()); }
         if check_cmd("nitrogen") { backends.push("nitrogen".to_string()); }
         if check_cmd("xwallpaper") { backends.push("xwallpaper".to_string()); }
@@ -205,6 +262,6 @@ mod tests {
     #[test]
     fn test_choose_backend_fallback() {
         // Just verify it doesn't crash on empty config
-        let _ = choose_backend(&Config::default());
+        let _ = choose_backends(&Config::default());
     }
 }

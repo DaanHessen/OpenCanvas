@@ -14,7 +14,7 @@ impl AppPaths {
         let dirs = ProjectDirs::from("", "", "opencanvas").unwrap();
         let config_dir = dirs.config_dir().to_path_buf();
         let data_dir = dirs.data_local_dir().to_path_buf();
-        
+
         Self {
             config_file: config_dir.join("config.toml"),
             database_file: data_dir.join("catalog.sqlite3"),

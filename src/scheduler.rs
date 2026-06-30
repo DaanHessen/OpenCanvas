@@ -17,7 +17,7 @@ pub fn install_timer(time: &str) -> Result<()> {
 
     let exe_path = env::current_exe()?;
     let exe_str = exe_path.to_string_lossy();
-    
+
     let display = env::var("DISPLAY").unwrap_or_else(|_| ":0".to_string());
     let wayland_display = env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "wayland-0".to_string());
 
@@ -72,15 +72,15 @@ WantedBy=default.target
     fs::write(dir.join("opencanvas-restore.service"), restore_service)?;
 
     let _ = std::process::Command::new("systemctl")
-        .args(&["--user", "daemon-reload"])
-        .status();
-    
-    let _ = std::process::Command::new("systemctl")
-        .args(&["--user", "enable", "--now", "opencanvas.timer"])
+        .args(["--user", "daemon-reload"])
         .status();
 
     let _ = std::process::Command::new("systemctl")
-        .args(&["--user", "enable", "--now", "opencanvas-restore.service"])
+        .args(["--user", "enable", "--now", "opencanvas.timer"])
+        .status();
+
+    let _ = std::process::Command::new("systemctl")
+        .args(["--user", "enable", "--now", "opencanvas-restore.service"])
         .status();
 
     Ok(())
@@ -88,21 +88,21 @@ WantedBy=default.target
 
 pub fn uninstall_timer() -> Result<()> {
     let dir = systemd_user_dir();
-    
+
     let _ = std::process::Command::new("systemctl")
-        .args(&["--user", "disable", "--now", "opencanvas.timer"])
+        .args(["--user", "disable", "--now", "opencanvas.timer"])
         .status();
-        
+
     let _ = std::process::Command::new("systemctl")
-        .args(&["--user", "disable", "--now", "opencanvas-restore.service"])
+        .args(["--user", "disable", "--now", "opencanvas-restore.service"])
         .status();
-        
+
     let _ = fs::remove_file(dir.join("opencanvas.timer"));
     let _ = fs::remove_file(dir.join("opencanvas.service"));
     let _ = fs::remove_file(dir.join("opencanvas-restore.service"));
-    
+
     let _ = std::process::Command::new("systemctl")
-        .args(&["--user", "daemon-reload"])
+        .args(["--user", "daemon-reload"])
         .status();
 
     Ok(())

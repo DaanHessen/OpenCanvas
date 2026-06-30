@@ -1,162 +1,163 @@
-# OpenCanvas
+<!-- PROJECT SHIELDS -->
+[![Contributors][contributors-shield]][contributors-url]
+[![Forks][forks-shield]][forks-url]
+[![Stargazers][stars-shield]][stars-url]
+[![Issues][issues-shield]][issues-url]
+[![project_license][license-shield]][license-url]
+[![LinkedIn][linkedin-shield]][linkedin-url]
 
-OpenCanvas turns public-domain museum paintings into a daily desktop wallpaper without destroying the original composition.
+<!-- PROJECT LOGO -->
+<br />
+<div align="center">
+  <h3 align="center">OpenCanvas</h3>
 
-The default selection policy only downloads works whose aspect ratio closely matches the active display. Instead of guessing where to crop a portrait, icon, manuscript page, or landscape, OpenCanvas rejects works that would lose more than a configurable percentage of their image area.
+  <p align="center">
+    Museum-powered daily wallpapers for Linux desktops, built natively in Rust.
+    <br />
+    <a href="https://github.com/daanh/OpenCanvas"><strong>Explore the docs »</strong></a>
+    <br />
+    <br />
+    <a href="https://github.com/daanh/OpenCanvas/issues/new?labels=bug&template=bug-report---.md">Report Bug</a>
+    &middot;
+    <a href="https://github.com/daanh/OpenCanvas/issues/new?labels=enhancement&template=feature-request---.md">Request Feature</a>
+  </p>
+</div>
 
-## Features
+<!-- TABLE OF CONTENTS -->
+<details>
+  <summary>Table of Contents</summary>
+  <ol>
+    <li>
+      <a href="#about-the-project">About The Project</a>
+      <ul>
+        <li><a href="#built-with">Built With</a></li>
+      </ul>
+    </li>
+    <li>
+      <a href="#getting-started">Getting Started</a>
+      <ul>
+        <li><a href="#prerequisites">Prerequisites</a></li>
+        <li><a href="#installation">Installation</a></li>
+      </ul>
+    </li>
+    <li><a href="#configuration">Configuration</a></li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#contributing">Contributing</a></li>
+    <li><a href="#license">License</a></li>
+  </ol>
+</details>
 
-- Public-domain paintings from the Cleveland Museum of Art Open Access API
-- High-resolution 3,400 px print assets
-- Aspect-ratio filtering before download
-- Daily rotation without repeats
-- Compact, configurable title/artist/date caption
-- Offline local catalog and image cache
-- User-level systemd timer
-- Automatic migration from the earlier `museum-wallpaper` prototype
-- Backends for:
-  - `swww` and `awww`
-  - Hyprpaper
-  - Swaybg
-  - Waypaper
-  - GNOME
-  - KDE Plasma
-  - XFCE
-  - `feh`, Nitrogen, and Xwallpaper
-  - Any custom shell command
+<!-- ABOUT THE PROJECT -->
+## About The Project
 
-## Install from this repository
+OpenCanvas transforms your Linux desktop into an ever-changing art gallery. Every day, it intelligently downloads high-resolution classical masterpieces from museum APIs (like the Cleveland Museum of Art), processes them, draws elegant metadata captions using anti-aliased font rendering, and seamlessly sets them as your wallpaper.
 
-The included installer copies a self-contained OpenCanvas runtime into your
-XDG data directory and creates `~/.local/bin/opencanvas`. It does not modify
-the system Python installation or invoke pip against Arch's externally managed
-Python environment:
+Built natively in Rust, it is extremely fast, highly customizable, and completely window-manager agnostic (supporting both Wayland and X11 natively with smart fallbacks).
 
-```bash
-sudo pacman -S --needed python-pillow
-./install.sh
+### Built With
+
+* [![Rust](https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white)](https://rust-lang.org)
+* [![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://sqlite.org/)
+
+<!-- GETTING STARTED -->
+## Getting Started
+
+Follow these simple steps to get OpenCanvas up and running on your machine.
+
+### Prerequisites
+
+You must have Rust installed to build the project from source, or use an Arch-based distribution to install via the AUR. OpenCanvas relies on your system's native wallpaper daemon. It will automatically attempt to use whichever daemon is available.
+
+* Supported Wayland Backends: `swaybg`, `swww`, `hyprpaper`, `waypaper`, `awww`
+* Supported X11 Backends: `feh`, `nitrogen`, `xwallpaper`
+* Supported Desktop Environments: GNOME, KDE Plasma, XFCE, Cinnamon, MATE
+
+### Installation
+
+#### Arch Linux (AUR)
+If you are on an Arch-based distribution, you can install OpenCanvas directly via your AUR helper:
+```sh
+yay -S opencanvas
 ```
 
-For users who already have `pipx`:
+#### From Source (Cargo)
+1. Clone the repo
+   ```sh
+   git clone https://github.com/daanh/OpenCanvas.git
+   ```
+2. Build and install via Cargo
+   ```sh
+   cd OpenCanvas
+   cargo install --path .
+   ```
 
-```bash
-pipx install .
+### Setup & Automation
+
+Once installed, you can generate your local database of paintings:
+```sh
+opencanvas bootstrap
 ```
 
-For development:
-
-```bash
-python -m venv --system-site-packages .venv
-. .venv/bin/activate
-python -m pip install -e '.[dev]' --no-build-isolation
+To run OpenCanvas once and apply a new wallpaper immediately:
+```sh
+opencanvas apply
 ```
 
-## First run
-
-```bash
-opencanvas doctor
-opencanvas bootstrap --count 100 --max-gb 5
-opencanvas apply --force
+To install the automated daily rotation (via Systemd User Timers):
+```sh
 opencanvas install --time 08:00
 ```
+*Note: This automatically creates `opencanvas.timer` to rotate your wallpaper daily at 8:00 AM, and `opencanvas-restore.service` to seamlessly restore your wallpaper upon system reboot.*
 
-OpenCanvas automatically imports the existing catalog and state from:
-
-```text
-~/.local/share/museum-wallpaper/
-```
-
-It does not copy large image files. Imported catalog entries continue to reference the original cached images.
-
+<!-- CONFIGURATION -->
 ## Configuration
 
-The configuration file is generated at:
+OpenCanvas is highly customizable. Configuration is stored at `~/.config/opencanvas/config.toml`. 
 
-```text
-~/.config/opencanvas/config.toml
-```
+Run `opencanvas config init` to generate the default configuration file.
 
-Create or reset an example file:
+### Advanced Customization Options
 
-```bash
-opencanvas config init
-```
+* **Crop Modes**: Control how paintings are selected. Under `[selection]`, set `mode = "strict"` to only download paintings that perfectly match your monitor's aspect ratio, or `mode = "any"` to allow all paintings.
+* **Generative Borders**: OpenCanvas draws a sleek container around the painting metadata. Under `[caption]`, set `border = "auto"` to have OpenCanvas sample the pixels of the painting and generate an average color for the border, making every container uniquely blend with the art.
 
-Open it in your editor:
+<!-- ROADMAP -->
+## Roadmap
 
-```bash
-opencanvas config edit
-```
+- [x] Initial Rust Rewrite
+- [x] Wayland & X11 Cross-Compatibility
+- [x] Anti-aliased text and container rendering
+- [x] Systemd timer and restore-on-boot integration
+- [ ] Support for additional Museum APIs (Rijksmuseum, Met)
 
-Every visual value is expressed in display pixels. OpenCanvas scales those values when it renders above native resolution.
+See the [open issues](https://github.com/daanh/OpenCanvas/issues) for a full list of proposed features (and known issues).
 
-Important settings:
+<!-- CONTRIBUTING -->
+## Contributing
 
-```toml
-[selection]
-mode = "aspect_only"
-max_crop_percent = 8.0
-min_source_long_edge = 2400
+Contributions are what make the open source community such an amazing place to learn, inspire, and create. Any contributions you make are **greatly appreciated**.
 
-[caption]
-enabled = true
-position = "bottom-right"
-title_size_px = 15.0
-meta_size_px = 11.5
-margin_px = 12.0
-padding_x_px = 12.0
-padding_y_px = 9.0
-line_gap_px = 4.0
-max_width_ratio = 0.34
-background = "#1a1b26"
-border = "#414868"
-title_color = "#c0caf5"
-meta_color = "#a9b1d6"
+1. Fork the Project
+2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to the Branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
 
-[wallpaper]
-backend = "auto"
-custom_command = ""
-```
+<!-- LICENSE -->
+## License
 
-A custom backend command may use `{path}`:
+Distributed under the MIT License. See `LICENSE` for more information.
 
-```toml
-[wallpaper]
-backend = "custom"
-custom_command = "my-wallpaper-tool --set {path}"
-```
-
-## Useful commands
-
-```bash
-opencanvas apply --force       # choose another compatible painting
-opencanvas rerender            # redraw the current caption
-opencanvas current             # show complete metadata
-opencanvas current --open      # open the museum page
-opencanvas reject-current      # remove the current work from rotation
-opencanvas stats               # show library statistics
-opencanvas cleanup             # remove old rendered files
-opencanvas uninstall           # remove only the systemd units
-```
-
-## Selection policy
-
-For a fill crop, the fraction retained is determined from the source and target aspect ratios. With the default `max_crop_percent = 8.0`, at least 92% of the original painting remains visible.
-
-This is intentionally conservative. A wallpaper manager should not silently remove a subject's head, a religious icon's central figure, or the visual balance of a scroll painting.
-
-## Data and licensing
-
-OpenCanvas itself is MIT licensed.
-
-The Cleveland Museum of Art makes eligible images and metadata available under CC0 through its Open Access program. OpenCanvas downloads those assets directly; paintings are not bundled into this repository.
-
-## Development
-
-```bash
-python -m pip install -e '.[dev]'
-pytest
-ruff check .
-```
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module layout and [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for the complete customization reference.
+<!-- MARKDOWN LINKS & IMAGES -->
+[contributors-shield]: https://img.shields.io/github/contributors/daanh/OpenCanvas.svg?style=for-the-badge
+[contributors-url]: https://github.com/daanh/OpenCanvas/graphs/contributors
+[forks-shield]: https://img.shields.io/github/forks/daanh/OpenCanvas.svg?style=for-the-badge
+[forks-url]: https://github.com/daanh/OpenCanvas/network/members
+[stars-shield]: https://img.shields.io/github/stars/daanh/OpenCanvas.svg?style=for-the-badge
+[stars-url]: https://github.com/daanh/OpenCanvas/stargazers
+[issues-shield]: https://img.shields.io/github/issues/daanh/OpenCanvas.svg?style=for-the-badge
+[issues-url]: https://github.com/daanh/OpenCanvas/issues
+[license-shield]: https://img.shields.io/github/license/daanh/OpenCanvas.svg?style=for-the-badge
+[license-url]: https://github.com/daanh/OpenCanvas/blob/master/LICENSE
+[linkedin-shield]: https://img.shields.io/badge/-LinkedIn-black.svg?style=for-the-badge&logo=linkedin&colorB=555
+[linkedin-url]: https://linkedin.com/in/daanhessen

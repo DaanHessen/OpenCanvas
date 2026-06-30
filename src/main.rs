@@ -13,7 +13,6 @@ use clap::Parser;
 use cli::{Cli, Commands, ConfigCommands};
 use config::Config;
 use paths::AppPaths;
-use rand::seq::SliceRandom;
 use std::fs;
 
 fn main() -> Result<()> {
@@ -54,12 +53,13 @@ fn main() -> Result<()> {
             let mut skip = 0;
             let mut total_downloaded = 0;
             while total_downloaded < *count {
+                let ignore_aspect = config.selection.mode == "any";
                 let (works, _total, fetched) = provider.fetch_page(
                     skip,
                     50,
                     16.0 / 9.0, // Assuming 16:9 monitor for bootstrapping roughly
                     config.selection.max_crop_percent / 100.0,
-                    false,
+                    ignore_aspect,
                 )?;
                 if fetched == 0 {
                     break; // No more results from API
@@ -82,18 +82,24 @@ fn main() -> Result<()> {
                 let key: String = row.get(0)?;
                 let mut artwork = database::get_artwork(&conn, &key)?.unwrap();
                 let output_path = paths.data_dir.join(format!("{}.jpg", artwork.source_id));
-                
+
                 println!("Rendering {}...", artwork.title);
                 let (tw, th) = renderer::detect_display();
-                renderer::fetch_and_render(&artwork, &config, tw, th, output_path.to_str().unwrap())?;
-                
+                renderer::fetch_and_render(
+                    &artwork,
+                    &config,
+                    tw,
+                    th,
+                    output_path.to_str().unwrap(),
+                )?;
+
                 let current_path = paths.data_dir.join("current.jpg");
                 let _ = fs::remove_file(&current_path);
                 let _ = std::os::unix::fs::symlink(output_path.file_name().unwrap(), &current_path);
-                
+
                 println!("Applying wallpaper...");
                 backends::apply_wallpaper(&output_path, &config)?;
-                
+
                 artwork.last_used = Some(chrono::Utc::now().to_rfc3339());
                 artwork.use_count += 1;
                 database::upsert_artwork(&conn, &artwork)?;
@@ -131,7 +137,8 @@ fn main() -> Result<()> {
             }
         }
         Commands::Stats => {
-            let count: i64 = conn.query_row("SELECT COUNT(*) FROM artworks", [], |row| row.get(0))?;
+            let count: i64 =
+                conn.query_row("SELECT COUNT(*) FROM artworks", [], |row| row.get(0))?;
             println!("Total artworks in library: {}", count);
         }
         Commands::RejectCurrent => {
