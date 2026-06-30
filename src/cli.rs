@@ -35,7 +35,13 @@ pub enum Commands {
     },
     /// Redraw the current caption
     Rerender,
-    /// Show current metadata
+    /// Remove systemd units
+    Uninstall,
+
+    /// Restore the current wallpaper
+    Restore,
+    
+    /// Show the currently applied wallpaper
     Current {
         #[arg(long)]
         open: bool,

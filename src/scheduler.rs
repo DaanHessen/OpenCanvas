@@ -45,17 +45,37 @@ WantedBy=timers.target
         time
     );
 
+    let restore_service = format!(
+        "[Unit]
+Description=OpenCanvas wallpaper restore on boot
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart={} restore
+Environment=\"DISPLAY=:0\"
+Environment=\"WAYLAND_DISPLAY=wayland-0\"
+
+[Install]
+WantedBy=default.target
+",
+        exe_str
+    );
+
     fs::write(dir.join("opencanvas.service"), service)?;
     fs::write(dir.join("opencanvas.timer"), timer)?;
+    fs::write(dir.join("opencanvas-restore.service"), restore_service)?;
 
-    // Ideally we'd also run `systemctl --user daemon-reload` and `systemctl --user enable --now opencanvas.timer`
-    // but we can just tell the user or run it here.
     let _ = std::process::Command::new("systemctl")
         .args(&["--user", "daemon-reload"])
         .status();
     
     let _ = std::process::Command::new("systemctl")
         .args(&["--user", "enable", "--now", "opencanvas.timer"])
+        .status();
+
+    let _ = std::process::Command::new("systemctl")
+        .args(&["--user", "enable", "--now", "opencanvas-restore.service"])
         .status();
 
     Ok(())
@@ -68,8 +88,13 @@ pub fn uninstall_timer() -> Result<()> {
         .args(&["--user", "disable", "--now", "opencanvas.timer"])
         .status();
         
+    let _ = std::process::Command::new("systemctl")
+        .args(&["--user", "disable", "--now", "opencanvas-restore.service"])
+        .status();
+        
     let _ = fs::remove_file(dir.join("opencanvas.timer"));
     let _ = fs::remove_file(dir.join("opencanvas.service"));
+    let _ = fs::remove_file(dir.join("opencanvas-restore.service"));
     
     let _ = std::process::Command::new("systemctl")
         .args(&["--user", "daemon-reload"])

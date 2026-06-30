@@ -110,6 +110,15 @@ fn main() -> Result<()> {
             scheduler::uninstall_timer()?;
             println!("Uninstalled systemd timer");
         }
+        Commands::Restore => {
+            let current_path = paths.data_dir.join("current.jpg");
+            if current_path.exists() {
+                backends::apply_wallpaper(&current_path, &config)?;
+                println!("Wallpaper restored successfully.");
+            } else {
+                println!("No current wallpaper found to restore.");
+            }
+        }
         Commands::Current { open: _ } => {
             let mut stmt = conn.prepare("SELECT key, title, artist FROM artworks WHERE last_used IS NOT NULL ORDER BY last_used DESC LIMIT 1")?;
             let mut rows = stmt.query([])?;
