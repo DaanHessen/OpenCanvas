@@ -52,8 +52,6 @@ pub enum Commands {
     Stats,
     /// Remove old rendered files
     Cleanup,
-    /// Remove systemd units
-    Uninstall,
 }
 
 #[derive(Subcommand, Debug)]
