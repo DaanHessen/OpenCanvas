@@ -311,7 +311,7 @@ fn draw_caption(img: &mut DynamicImage, art: &Artwork, config: &Config) -> Resul
     meta_text.push_str(&format!("  ·  {}", art.museum));
 
     let title_lines = wrap_text(&title_font, title_scale, &art.title, text_width, 2);
-    let meta_lines = if !meta_text.is_empty() { wrap_text(&meta_font, meta_scale, &meta_text, text_width, 1) } else { vec![] };
+    let meta_lines = if !meta_text.is_empty() { wrap_text(&meta_font, meta_scale, &meta_text, text_width, 2) } else { vec![] };
 
     let title_line_gap = 2i32;
     let title_width = title_lines.iter().map(|l| measure_text(&title_font, title_scale, l).0).max().unwrap_or(1);
@@ -326,7 +326,7 @@ fn draw_caption(img: &mut DynamicImage, art: &Artwork, config: &Config) -> Resul
     
     let mut card_height = padding_y * 2 + title_height;
     if !meta_lines.is_empty() {
-        card_height += config.caption.line_gap_px as i32 + meta_height_sum;
+        card_height += config.caption.line_gap_px as i32 + meta_height_sum + 0.max(meta_lines.len() as i32 - 1) * title_line_gap;
     }
 
     let margin = config.caption.margin_px as i32;
@@ -366,7 +366,13 @@ fn draw_caption(img: &mut DynamicImage, art: &Artwork, config: &Config) -> Resul
     
     if !meta_lines.is_empty() {
         ty += config.caption.line_gap_px as i32;
-        draw_text_blended(&mut rgba_img, &meta_font, meta_scale, &meta_lines[0], meta_color, x + padding_x, ty);
+        for (index, line) in meta_lines.iter().enumerate() {
+            draw_text_blended(&mut rgba_img, &meta_font, meta_scale, line, meta_color, x + padding_x, ty);
+            ty += measure_text(&meta_font, meta_scale, line).1;
+            if index < meta_lines.len() - 1 {
+                ty += title_line_gap;
+            }
+        }
     }
 
     *img = DynamicImage::ImageRgba8(rgba_img);
