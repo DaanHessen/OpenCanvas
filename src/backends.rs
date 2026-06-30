@@ -7,99 +7,131 @@ use std::thread;
 use std::time::Duration;
 
 pub fn apply_wallpaper(path: &Path, config: &Config) -> Result<String> {
-    let backend = choose_backend(config)?;
+    let backends = choose_backends(config)?;
     let absolute = path.canonicalize()?.to_string_lossy().to_string();
 
-    match backend.as_str() {
-        "awww" | "swww" => {
-            run_cmd(
-                &backend,
-                &[
-                    "img",
-                    &absolute,
-                    "--resize",
-                    "crop",
-                    "--transition-type",
-                    "fade",
-                    "--transition-duration",
-                    "2.0",
-                ],
-            )?;
-        }
-        "hyprpaper" => {
-            if run_cmd("hyprctl", &["hyprpaper", "reload", &format!(",{}", absolute)]).is_err() {
-                run_cmd("hyprctl", &["hyprpaper", "preload", &absolute])?;
-                run_cmd("hyprctl", &["hyprpaper", "wallpaper", &format!(",{}", absolute)])?;
+    let mut last_error = None;
+
+    for backend in &backends {
+        let result = match backend.as_str() {
+            "awww" | "swww" => {
+                run_cmd(
+                    backend,
+                    &[
+                        "img",
+                        &absolute,
+                        "--resize",
+                        "crop",
+                        "--transition-type",
+                        "fade",
+                        "--transition-duration",
+                        "2.0",
+                    ],
+                )
+            }
+            "hyprpaper" => {
+                if run_cmd("hyprctl", &["hyprpaper", "reload", &format!(",{}", absolute)]).is_err() {
+                    run_cmd("hyprctl", &["hyprpaper", "preload", &absolute]).and_then(|_| {
+                        run_cmd("hyprctl", &["hyprpaper", "wallpaper", &format!(",{}", absolute)])
+                    })
+                } else {
+                    Ok(())
+                }
+            }
+            "swaybg" => {
+                let _ = run_cmd("pkill", &["-x", "swaybg"]);
+                use std::os::unix::process::CommandExt;
+                let spawn_res = Command::new("swaybg")
+                    .arg("-i")
+                    .arg(&absolute)
+                    .arg("-m")
+                    .arg("fill")
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .process_group(0)
+                    .spawn();
+                
+                match spawn_res {
+                    Ok(_) => {
+                        thread::sleep(Duration::from_millis(400));
+                        if !is_running("swaybg") {
+                            Err(anyhow!("swaybg failed to start or died immediately"))
+                        } else {
+                            Ok(())
+                        }
+                    }
+                    Err(e) => Err(anyhow::Error::from(e)),
+                }
+            }
+            "waypaper" => {
+                run_cmd("waypaper", &["--wallpaper", &absolute])
+            }
+            "gnome" => {
+                let uri = format!("file://{}", absolute);
+                run_cmd("gsettings", &["set", "org.gnome.desktop.background", "picture-uri", &uri])
+                    .and_then(|_| run_cmd("gsettings", &["set", "org.gnome.desktop.background", "picture-uri-dark", &uri]))
+                    .and_then(|_| run_cmd("gsettings", &["set", "org.gnome.desktop.background", "picture-options", "zoom"]))
+            }
+            "cinnamon" => {
+                let uri = format!("file://{}", absolute);
+                run_cmd("gsettings", &["set", "org.cinnamon.desktop.background", "picture-uri", &uri])
+            }
+            "mate" => {
+                run_cmd("gsettings", &["set", "org.mate.background", "picture-filename", &absolute])
+            }
+            "kde" => {
+                run_cmd("plasma-apply-wallpaperimage", &[&absolute])
+            }
+            "xfce" => {
+                Command::new("xfconf-query").args(&["-c", "xfce4-desktop", "-l"]).output().map_err(anyhow::Error::from).and_then(|out| {
+                    let props = String::from_utf8_lossy(&out.stdout);
+                    let properties: Vec<&str> = props.lines().filter(|l| l.ends_with("last-image")).collect();
+                    if properties.is_empty() {
+                        Err(anyhow!("No XFCE desktop wallpaper properties were found"))
+                    } else {
+                        let mut res = Ok(());
+                        for prop in properties {
+                            if let Err(e) = run_cmd("xfconf-query", &["-c", "xfce4-desktop", "-p", prop, "-s", &absolute]) {
+                                res = Err(e);
+                                break;
+                            }
+                        }
+                        res
+                    }
+                })
+            }
+            "feh" => {
+                run_cmd("feh", &["--bg-fill", &absolute])
+            }
+            "nitrogen" => {
+                run_cmd("nitrogen", &["--set-zoom-fill", "--save", &absolute])
+            }
+            "xwallpaper" => {
+                run_cmd("xwallpaper", &["--zoom", &absolute])
+            }
+            "custom" => {
+                let parts: Vec<String> = config.wallpaper.custom_command.split_whitespace()
+                    .map(|s| s.replace("{path}", &absolute))
+                    .collect();
+                if !parts.is_empty() {
+                    run_cmd(&parts[0], &parts[1..].iter().map(|s| s.as_str()).collect::<Vec<&str>>())
+                } else {
+                    Err(anyhow!("Custom command is empty"))
+                }
+            }
+            _ => Err(anyhow!("Unsupported backend: {}", backend)),
+        };
+
+        match result {
+            Ok(_) => return Ok(backend.clone()),
+            Err(e) => {
+                println!("OpenCanvas: {} failed: {}", backend, e);
+                last_error = Some(e);
             }
         }
-        "swaybg" => {
-            let _ = run_cmd("pkill", &["-x", "swaybg"]);
-            use std::os::unix::process::CommandExt;
-            Command::new("swaybg")
-                .arg("-i")
-                .arg(&absolute)
-                .arg("-m")
-                .arg("fill")
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .process_group(0)
-                .spawn()?;
-            thread::sleep(Duration::from_millis(400));
-            if !is_running("swaybg") {
-                return Err(anyhow!("swaybg failed to start"));
-            }
-        }
-        "waypaper" => {
-            run_cmd("waypaper", &["--wallpaper", &absolute])?;
-        }
-        "gnome" => {
-            let uri = format!("file://{}", absolute);
-            run_cmd("gsettings", &["set", "org.gnome.desktop.background", "picture-uri", &uri])?;
-            run_cmd("gsettings", &["set", "org.gnome.desktop.background", "picture-uri-dark", &uri])?;
-            run_cmd("gsettings", &["set", "org.gnome.desktop.background", "picture-options", "zoom"])?;
-        }
-        "cinnamon" => {
-            let uri = format!("file://{}", absolute);
-            run_cmd("gsettings", &["set", "org.cinnamon.desktop.background", "picture-uri", &uri])?;
-        }
-        "mate" => {
-            run_cmd("gsettings", &["set", "org.mate.background", "picture-filename", &absolute])?;
-        }
-        "kde" => {
-            run_cmd("plasma-apply-wallpaperimage", &[&absolute])?;
-        }
-        "xfce" => {
-            let out = Command::new("xfconf-query").args(&["-c", "xfce4-desktop", "-l"]).output()?;
-            let props = String::from_utf8_lossy(&out.stdout);
-            let properties: Vec<&str> = props.lines().filter(|l| l.ends_with("last-image")).collect();
-            if properties.is_empty() {
-                return Err(anyhow!("No XFCE desktop wallpaper properties were found"));
-            }
-            for prop in properties {
-                run_cmd("xfconf-query", &["-c", "xfce4-desktop", "-p", prop, "-s", &absolute])?;
-            }
-        }
-        "feh" => {
-            run_cmd("feh", &["--bg-fill", &absolute])?;
-        }
-        "nitrogen" => {
-            run_cmd("nitrogen", &["--set-zoom-fill", "--save", &absolute])?;
-        }
-        "xwallpaper" => {
-            run_cmd("xwallpaper", &["--zoom", &absolute])?;
-        }
-        "custom" => {
-            let parts: Vec<String> = config.wallpaper.custom_command.split_whitespace()
-                .map(|s| s.replace("{path}", &absolute))
-                .collect();
-            if !parts.is_empty() {
-                run_cmd(&parts[0], &parts[1..].iter().map(|s| s.as_str()).collect::<Vec<&str>>())?;
-            }
-        }
-        _ => return Err(anyhow!("Unsupported backend: {}", backend)),
     }
 
-    Ok(backend)
+    Err(anyhow!("All available backends failed. Last error: {:?}", last_error))
 }
 
 fn run_cmd(cmd: &str, args: &[&str]) -> Result<()> {
@@ -118,53 +150,52 @@ fn check_cmd(cmd: &str) -> bool {
     Command::new("which").arg(cmd).output().map(|o| o.status.success()).unwrap_or(false)
 }
 
-pub fn choose_backend(config: &Config) -> Result<String> {
+pub fn choose_backends(config: &Config) -> Result<Vec<String>> {
     if config.wallpaper.backend != "auto" {
-        return Ok(config.wallpaper.backend.clone());
+        return Ok(vec![config.wallpaper.backend.clone()]);
     }
 
     let desktop = env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_lowercase();
     let display = env::var("DISPLAY").is_ok();
+    
+    let mut backends = Vec::new();
 
-    if desktop.contains("gnome") && check_cmd("gsettings") {
-        return Ok("gnome".to_string());
-    }
-    if desktop.contains("cinnamon") && check_cmd("gsettings") {
-        return Ok("cinnamon".to_string());
-    }
-    if desktop.contains("mate") && check_cmd("gsettings") {
-        return Ok("mate".to_string());
-    }
+    if desktop.contains("gnome") && check_cmd("gsettings") { backends.push("gnome".to_string()); }
+    if desktop.contains("cinnamon") && check_cmd("gsettings") { backends.push("cinnamon".to_string()); }
+    if desktop.contains("mate") && check_cmd("gsettings") { backends.push("mate".to_string()); }
     if (desktop.contains("kde") || desktop.contains("plasma")) && check_cmd("plasma-apply-wallpaperimage") {
-        return Ok("kde".to_string());
+        backends.push("kde".to_string());
     }
-    if desktop.contains("xfce") && check_cmd("xfconf-query") {
-        return Ok("xfce".to_string());
-    }
+    if desktop.contains("xfce") && check_cmd("xfconf-query") { backends.push("xfce".to_string()); }
+    
     if desktop.contains("hyprland") {
-        if check_cmd("hyprctl") && is_running("hyprpaper") {
-            return Ok("hyprpaper".to_string());
-        }
-        if check_cmd("swww") { return Ok("swww".to_string()); }
-        if check_cmd("awww") { return Ok("awww".to_string()); }
-        if check_cmd("swaybg") { return Ok("swaybg".to_string()); }
-        if check_cmd("waypaper") { return Ok("waypaper".to_string()); }
+        if check_cmd("hyprctl") { backends.push("hyprpaper".to_string()); }
+        if check_cmd("swww") { backends.push("swww".to_string()); }
+        if check_cmd("awww") { backends.push("awww".to_string()); }
+        if check_cmd("swaybg") { backends.push("swaybg".to_string()); }
+        if check_cmd("waypaper") { backends.push("waypaper".to_string()); }
     } else {
-        if check_cmd("swww") { return Ok("swww".to_string()); }
-        if check_cmd("awww") { return Ok("awww".to_string()); }
-        if check_cmd("swaybg") { return Ok("swaybg".to_string()); }
-        if check_cmd("waypaper") { return Ok("waypaper".to_string()); }
+        if check_cmd("swww") { backends.push("swww".to_string()); }
+        if check_cmd("awww") { backends.push("awww".to_string()); }
+        if check_cmd("swaybg") { backends.push("swaybg".to_string()); }
+        if check_cmd("waypaper") { backends.push("waypaper".to_string()); }
     }
+    
     if display {
-        if check_cmd("feh") { return Ok("feh".to_string()); }
-        if check_cmd("nitrogen") { return Ok("nitrogen".to_string()); }
-        if check_cmd("xwallpaper") { return Ok("xwallpaper".to_string()); }
+        if check_cmd("feh") { backends.push("feh".to_string()); }
+        if check_cmd("nitrogen") { backends.push("nitrogen".to_string()); }
+        if check_cmd("xwallpaper") { backends.push("xwallpaper".to_string()); }
     }
+    
     if !config.wallpaper.custom_command.trim().is_empty() {
-        return Ok("custom".to_string());
+        backends.push("custom".to_string());
     }
 
-    Err(anyhow!("No supported wallpaper backend is available"))
+    if backends.is_empty() {
+        Err(anyhow!("No supported wallpaper backend is available"))
+    } else {
+        Ok(backends)
+    }
 }
 
 #[cfg(test)]
