@@ -27,6 +27,7 @@ Type=oneshot
 ExecStart={} apply
 Environment=\"DISPLAY=:0\"
 Environment=\"WAYLAND_DISPLAY=wayland-0\"
+KillMode=process
 ",
         exe_str
     );
@@ -55,6 +56,7 @@ Type=oneshot
 ExecStart={} restore
 Environment=\"DISPLAY=:0\"
 Environment=\"WAYLAND_DISPLAY=wayland-0\"
+KillMode=process
 
 [Install]
 WantedBy=default.target
