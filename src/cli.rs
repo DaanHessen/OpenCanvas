@@ -18,7 +18,7 @@ pub enum Commands {
     Doctor,
     /// Download a new batch of metadata
     Bootstrap {
-        #[arg(long, default_value_t = 100)]
+        #[arg(long, default_value_t = 500)]
         count: u32,
         #[arg(long, default_value_t = 5)]
         max_gb: u32,

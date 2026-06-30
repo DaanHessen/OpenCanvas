@@ -76,7 +76,7 @@ fn main() -> Result<()> {
             println!("Bootstrap complete! Total items: {}", total_downloaded);
         }
         Commands::Apply { force: _ } => {
-            let mut stmt = conn.prepare("SELECT key FROM artworks WHERE excluded = 0 ORDER BY RANDOM() LIMIT 1")?;
+            let mut stmt = conn.prepare("SELECT key FROM artworks WHERE excluded = 0 ORDER BY last_used ASC NULLS FIRST, RANDOM() LIMIT 1")?;
             let mut rows = stmt.query([])?;
             if let Some(row) = rows.next()? {
                 let key: String = row.get(0)?;
@@ -84,8 +84,8 @@ fn main() -> Result<()> {
                 let output_path = paths.data_dir.join(format!("{}.jpg", artwork.source_id));
                 
                 println!("Rendering {}...", artwork.title);
-                // 1920x1080 hardcoded for now, real app would detect monitor resolution
-                renderer::fetch_and_render(&artwork, &config, 1920, 1080, output_path.to_str().unwrap())?;
+                let (tw, th) = renderer::detect_display();
+                renderer::fetch_and_render(&artwork, &config, tw, th, output_path.to_str().unwrap())?;
                 
                 println!("Applying wallpaper...");
                 backends::apply_wallpaper(&output_path, &config)?;
