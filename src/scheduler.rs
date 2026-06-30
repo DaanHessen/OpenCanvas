@@ -17,6 +17,9 @@ pub fn install_timer(time: &str) -> Result<()> {
 
     let exe_path = env::current_exe()?;
     let exe_str = exe_path.to_string_lossy();
+    
+    let display = env::var("DISPLAY").unwrap_or_else(|_| ":0".to_string());
+    let wayland_display = env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "wayland-0".to_string());
 
     let service = format!(
         "[Unit]
@@ -25,11 +28,11 @@ Description=OpenCanvas daily wallpaper rotation
 [Service]
 Type=oneshot
 ExecStart={} apply
-Environment=\"DISPLAY=:0\"
-Environment=\"WAYLAND_DISPLAY=wayland-0\"
+Environment=\"DISPLAY={}\"
+Environment=\"WAYLAND_DISPLAY={}\"
 KillMode=process
 ",
-        exe_str
+        exe_str, display, wayland_display
     );
 
     let timer = format!(
@@ -54,14 +57,14 @@ After=graphical-session.target
 [Service]
 Type=oneshot
 ExecStart={} restore
-Environment=\"DISPLAY=:0\"
-Environment=\"WAYLAND_DISPLAY=wayland-0\"
+Environment=\"DISPLAY={}\"
+Environment=\"WAYLAND_DISPLAY={}\"
 KillMode=process
 
 [Install]
 WantedBy=default.target
 ",
-        exe_str
+        exe_str, display, wayland_display
     );
 
     fs::write(dir.join("opencanvas.service"), service)?;
