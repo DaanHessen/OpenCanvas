@@ -87,6 +87,10 @@ fn main() -> Result<()> {
                 let (tw, th) = renderer::detect_display();
                 renderer::fetch_and_render(&artwork, &config, tw, th, output_path.to_str().unwrap())?;
                 
+                let current_path = paths.data_dir.join("current.jpg");
+                let _ = fs::remove_file(&current_path);
+                let _ = std::os::unix::fs::symlink(output_path.file_name().unwrap(), &current_path);
+                
                 println!("Applying wallpaper...");
                 backends::apply_wallpaper(&output_path, &config)?;
                 

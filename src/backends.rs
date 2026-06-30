@@ -34,6 +34,7 @@ pub fn apply_wallpaper(path: &Path, config: &Config) -> Result<String> {
         }
         "swaybg" => {
             let _ = run_cmd("pkill", &["-x", "swaybg"]);
+            use std::os::unix::process::CommandExt;
             Command::new("swaybg")
                 .arg("-i")
                 .arg(&absolute)
@@ -41,6 +42,7 @@ pub fn apply_wallpaper(path: &Path, config: &Config) -> Result<String> {
                 .arg("fill")
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
+                .process_group(0)
                 .spawn()?;
             thread::sleep(Duration::from_millis(400));
             if !is_running("swaybg") {
