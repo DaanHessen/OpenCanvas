@@ -55,8 +55,17 @@ pub fn fetch_and_render(
     target_height: u32,
     output_path: &str,
 ) -> Result<()> {
-    let response = reqwest::blocking::get(&art.image_url)?;
-    let bytes = response.bytes()?;
+    // Use locally cached image if available, otherwise download
+    let bytes = if let Some(ref local_path) = art.local_path {
+        let path = std::path::Path::new(local_path);
+        if path.exists() {
+            std::fs::read(path)?
+        } else {
+            reqwest::blocking::get(&art.image_url)?.bytes()?.to_vec()
+        }
+    } else {
+        reqwest::blocking::get(&art.image_url)?.bytes()?.to_vec()
+    };
 
     let img = image::load_from_memory(&bytes)?;
 

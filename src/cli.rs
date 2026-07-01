@@ -20,9 +20,9 @@ pub enum Commands {
     },
     /// Verify system readiness
     Doctor,
-    /// Download a new batch of metadata
+    /// Download a new batch of paintings
     Bootstrap {
-        #[arg(long, default_value_t = 500)]
+        #[arg(long, default_value_t = 150)]
         count: u32,
         #[arg(long, default_value_t = 5)]
         max_gb: u32,
@@ -56,6 +56,12 @@ pub enum Commands {
     Stats,
     /// Remove old rendered files
     Cleanup,
+
+    /// Manage painting packs / categories
+    Pack {
+        #[command(subcommand)]
+        cmd: PackCommands,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -64,4 +70,20 @@ pub enum ConfigCommands {
     Init,
     /// Edit config
     Edit,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum PackCommands {
+    /// List all available packs
+    List,
+    /// Switch to a pack (comma-separated for multiple, e.g. "landscapes,portraits")
+    Set {
+        /// Pack name(s), comma-separated
+        name: String,
+    },
+    /// Show details about a specific pack
+    Info {
+        /// Pack name
+        name: String,
+    },
 }

@@ -23,13 +23,17 @@ impl ClevelandProvider {
         limit: u32,
         target_ratio: f32,
         max_crop_fraction: f32,
-        highlight: bool,
+        ignore_aspect_ratio: bool,
+        extra_query: &str,
     ) -> Result<(Vec<Artwork>, u32, u32)> {
-        let highlight_param = if highlight { "&highlight=1" } else { "" };
-        let url = format!(
-            "{}?type=Painting&has_image=1&skip={}&limit={}&cc0{}",
-            API_URL, skip, limit, highlight_param
+        let mut url = format!(
+            "{}?type=Painting&has_image=1&cc0=1&skip={}&limit={}",
+            API_URL, skip, limit
         );
+        if !extra_query.is_empty() {
+            url.push('&');
+            url.push_str(extra_query);
+        }
 
         let response: Value = self.client.get(&url).send()?.json()?;
 
@@ -40,7 +44,9 @@ impl ClevelandProvider {
         let total = response["info"]["total"].as_u64().unwrap_or(0) as u32;
 
         for record in records {
-            if let Some(art) = normalize_record(&record, target_ratio, max_crop_fraction) {
+            if let Some(art) =
+                normalize_record(&record, target_ratio, max_crop_fraction, ignore_aspect_ratio)
+            {
                 artworks.push(art);
             }
         }
@@ -49,29 +55,42 @@ impl ClevelandProvider {
     }
 }
 
-fn clean_string(val: &Value, fallback: &str) -> String {
-    if let Some(s) = val.as_str() {
-        let text = s.split_whitespace().collect::<Vec<&str>>().join(" ");
-        if text.is_empty() {
-            fallback.to_string()
-        } else {
-            text
+/// Extract a string from a JSON value, handling strings, numbers, and booleans.
+/// Falls back to `fallback` if the value is null, an object, or an array.
+fn value_to_string(val: &Value, fallback: &str) -> String {
+    match val {
+        Value::String(s) => {
+            let text = s.split_whitespace().collect::<Vec<&str>>().join(" ");
+            if text.is_empty() {
+                fallback.to_string()
+            } else {
+                text
+            }
         }
-    } else {
-        fallback.to_string()
+        Value::Number(n) => n.to_string(),
+        Value::Bool(b) => b.to_string(),
+        _ => fallback.to_string(),
     }
 }
 
-fn normalize_record(record: &Value, target_ratio: f32, max_crop_fraction: f32) -> Option<Artwork> {
-    if clean_string(&record["share_license_status"], "").to_uppercase() != "CC0" {
+fn normalize_record(
+    record: &Value,
+    target_ratio: f32,
+    max_crop_fraction: f32,
+    ignore_aspect_ratio: bool,
+) -> Option<Artwork> {
+    if value_to_string(&record["share_license_status"], "")
+        .to_uppercase()
+        != "CC0"
+    {
         return None;
     }
-    if clean_string(&record["type"], "").to_lowercase() != "painting" {
+    if value_to_string(&record["type"], "").to_lowercase() != "painting" {
         return None;
     }
 
     let print_image = &record["images"]["print"];
-    let image_url = clean_string(&print_image["url"], "");
+    let image_url = value_to_string(&print_image["url"], "");
     if image_url.is_empty() {
         return None;
     }
@@ -91,12 +110,14 @@ fn normalize_record(record: &Value, target_ratio: f32, max_crop_fraction: f32) -
         return None;
     }
 
-    let loss = crop_loss_fraction(width, height, target_ratio);
-    if loss > max_crop_fraction {
-        return None;
+    if !ignore_aspect_ratio {
+        let loss = crop_loss_fraction(width, height, target_ratio);
+        if loss > max_crop_fraction {
+            return None;
+        }
     }
 
-    let source_id = clean_string(&record["id"], "");
+    let source_id = value_to_string(&record["id"], "");
     if source_id.is_empty() {
         return None;
     }
@@ -104,8 +125,8 @@ fn normalize_record(record: &Value, target_ratio: f32, max_crop_fraction: f32) -
     let mut artist = "Unknown artist".to_string();
     if let Some(creators) = record["creators"].as_array() {
         for creator in creators {
-            let desc = clean_string(&creator["description"], "");
-            let name = clean_string(&creator["name"], "");
+            let desc = value_to_string(&creator["description"], "");
+            let name = value_to_string(&creator["name"], "");
             if !desc.is_empty() {
                 artist = desc;
                 break;
@@ -120,18 +141,18 @@ fn normalize_record(record: &Value, target_ratio: f32, max_crop_fraction: f32) -
     if let Some(culture) = record["culture"].as_array() {
         let places: Vec<String> = culture
             .iter()
-            .map(|v| clean_string(v, ""))
+            .map(|v| value_to_string(v, ""))
             .filter(|s| !s.is_empty())
             .collect();
         place = places.join(", ");
     } else {
-        place = clean_string(&record["culture"], "");
+        place = value_to_string(&record["culture"], "");
     }
     let place = if place.is_empty() { None } else { Some(place) };
 
-    let artwork_date = clean_string(&record["creation_date"], "");
+    let artwork_date = value_to_string(&record["creation_date"], "");
     let artwork_date = if artwork_date.is_empty() {
-        let date_text = clean_string(&record["date_text"], "");
+        let date_text = value_to_string(&record["date_text"], "");
         if date_text.is_empty() {
             None
         } else {
@@ -141,7 +162,7 @@ fn normalize_record(record: &Value, target_ratio: f32, max_crop_fraction: f32) -
         Some(artwork_date)
     };
 
-    let object_url = clean_string(&record["url"], "");
+    let object_url = value_to_string(&record["url"], "");
     let object_url = if object_url.is_empty() {
         None
     } else {
@@ -154,7 +175,7 @@ fn normalize_record(record: &Value, target_ratio: f32, max_crop_fraction: f32) -
         key: format!("cma:{}", source_id),
         source: "cma".to_string(),
         source_id,
-        title: clean_string(&record["title"], "Untitled"),
+        title: value_to_string(&record["title"], "Untitled"),
         artist,
         artwork_date,
         place,
@@ -180,25 +201,35 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_normalize_record_valid() {
+    fn test_normalize_record_with_numeric_id() {
         let json = serde_json::json!({
             "share_license_status": "CC0",
             "type": "Painting",
-            "id": "123",
-            "title": "A Painting",
+            "id": 94979,
+            "title": "Nathaniel Hurd",
             "images": {
                 "print": {
-                    "url": "http://example.com/img.jpg",
-                    "width": "1000",
-                    "height": "1000"
+                    "url": "https://example.com/img.jpg",
+                    "width": "3400",
+                    "height": "2000"
                 }
             },
-            "creators": [{"description": "John Doe"}],
-            "url": "http://example.com/art/123"
+            "creators": [{"description": "John Singleton Copley (American, 1738-1815)"}],
+            "url": "https://clevelandart.org/art/94979"
         });
 
-        // The values are strings in the json but serde_json parses them as strings.
-        // Wait, print.width and print.height are usually strings in Cleveland API.
-        // Let's modify the normalize function to handle parsing from strings.
+        let result = normalize_record(&json, 16.0 / 9.0, 0.30, false);
+        assert!(result.is_some(), "Should accept a painting with numeric id");
+        let art = result.unwrap();
+        assert_eq!(art.source_id, "94979");
+        assert_eq!(art.title, "Nathaniel Hurd");
+    }
+
+    #[test]
+    fn test_value_to_string_handles_types() {
+        assert_eq!(value_to_string(&Value::from("hello"), ""), "hello");
+        assert_eq!(value_to_string(&Value::from(12345), ""), "12345");
+        assert_eq!(value_to_string(&Value::from(true), ""), "true");
+        assert_eq!(value_to_string(&Value::Null, "fallback"), "fallback");
     }
 }

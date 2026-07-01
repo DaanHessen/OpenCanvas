@@ -14,32 +14,41 @@ pub struct Config {
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct SelectionConfig {
-    #[serde(default = "default_selection_mode")]
-    pub mode: String,
+    #[serde(default = "default_pack")]
+    pub pack: String,
     #[serde(default = "default_max_crop_percent")]
     pub max_crop_percent: f32,
     #[serde(default = "default_min_source_long_edge")]
     pub min_source_long_edge: u32,
+    #[serde(default = "default_max_per_pack")]
+    pub max_per_pack: u32,
+    #[serde(default)]
+    pub clear_on_switch: bool,
 }
 
 impl Default for SelectionConfig {
     fn default() -> Self {
         Self {
-            mode: default_selection_mode(),
+            pack: default_pack(),
             max_crop_percent: default_max_crop_percent(),
             min_source_long_edge: default_min_source_long_edge(),
+            max_per_pack: default_max_per_pack(),
+            clear_on_switch: false,
         }
     }
 }
 
-fn default_selection_mode() -> String {
-    "aspect_only".to_string()
+fn default_pack() -> String {
+    "random".to_string()
 }
 fn default_max_crop_percent() -> f32 {
-    8.0
+    30.0
 }
 fn default_min_source_long_edge() -> u32 {
     2400
+}
+fn default_max_per_pack() -> u32 {
+    150
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -165,7 +174,9 @@ mod tests {
         let config = Config::default();
         let toml_str = toml::to_string(&config).unwrap();
         let parsed: Config = toml::from_str(&toml_str).unwrap();
-        assert_eq!(parsed.selection.max_crop_percent, 8.0);
+        assert_eq!(parsed.selection.max_crop_percent, 30.0);
+        assert_eq!(parsed.selection.pack, "random");
+        assert_eq!(parsed.selection.max_per_pack, 150);
         assert_eq!(parsed.caption.background, "#1a1b26");
     }
 }
